@@ -1,6 +1,6 @@
 :root {
-  color: #77172c;
-  background: #f6efe6;
+  color: #7a162a;
+  background: #f8f1e8;
   font-family: system-ui, sans-serif;
 }
 
@@ -14,20 +14,30 @@ main {
   min-height: 100svh;
   place-items: center;
   box-sizing: border-box;
-  padding: 2rem;
+  padding: clamp(1.25rem, 5vw, 3.5rem);
 }
 
-section {
-  border-top: 3px solid #bd9155;
-  padding-top: 1.5rem;
+.brand {
+  width: min(100%, 40rem);
+  text-align: center;
 }
 
-h1 {
+.brand-logo {
   margin: 0;
-  font-size: clamp(2.25rem, 8vw, 4rem);
+  overflow: hidden;
+  border-radius: 1rem;
+  background: #7a162a;
 }
 
-p {
-  margin: 0.75rem 0 0;
-  color: #554447;
+.brand-logo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.environment {
+  margin: 1.5rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.5;
 }
