@@ -41,3 +41,25 @@ main {
   font-weight: 600;
   line-height: 1.5;
 }
+
+.access {
+  margin-top: 1rem;
+}
+
+.access p {
+  overflow-wrap: anywhere;
+}
+
+a.access,
+.access button {
+  display: inline-block;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  padding: 0.625rem 1rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}

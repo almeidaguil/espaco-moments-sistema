@@ -1,10 +1,12 @@
 import type { D1Database } from '@cloudflare/workers-types'
 
-export default {
-  async fetch(request: Request, env: { DB: D1Database }): Promise<Response> {
-    const { pathname } = new URL(request.url)
+import { handleAuthRequest, type AuthEnvironment } from './auth'
 
-    if (pathname === '/api/health') {
+export default {
+  async fetch(request: Request, env: AuthEnvironment & { DB: D1Database }): Promise<Response> {
+    const url = new URL(request.url)
+
+    if (url.pathname === '/api/health') {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         return new Response(null, {
           status: 405,
@@ -24,6 +26,6 @@ export default {
       }
     }
 
-    return Response.json({ error: 'Rota não encontrada.' }, { status: 404 })
+    return await handleAuthRequest(request, url, env) ?? Response.json({ error: 'Rota não encontrada.' }, { status: 404 })
   },
 }

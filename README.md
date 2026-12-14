@@ -10,6 +10,7 @@ Use Node.js 22.19 ou uma versão LTS mais recente.
 npm ci
 npm run dev
 npm run check
+npm test
 npm run build
 ```
 
@@ -31,3 +32,18 @@ O repositório público contém código, documentação e exemplos fictícios. A
 Conecte o repositório ao Cloudflare Workers Builds. Use o projeto `espaco-moments-sistema-teste` e o script `npm run deploy` para o primeiro deploy. O nome do Worker deve corresponder ao nome em `cloudflare.config.ts`.
 
 A configuração vincula o D1 `espaco-moments-sistema-teste` ao Worker. Abra a interface e chame `/api/health` para verificar a API e a conexão com o banco. O Vite usa um D1 simulado durante o desenvolvimento local. Os recursos do Google entram com o fluxo de sincronização, primeiro em ambiente de teste.
+
+As migrações versionadas ficam em `migrations/`. Para aplicar no banco de teste, consulte o identificador com `npx cf d1 list` e execute `npx cf d1 migrations apply <ID_DO_D1_DE_TESTE>`. Use `--local` para rodar no ambiente simulado. Os arquivos de migração criam a estrutura das tabelas. Os valores de cada ambiente são cadastrados separadamente.
+
+### Acesso com Google
+
+Cadastre um cliente OAuth do tipo Aplicativo da Web no Google Cloud. O URI de redirecionamento autorizado é a origem do ambiente seguida de `/api/auth/google/callback`. O login solicita apenas `openid email`. A lista da equipe aceita contas Gmail ou Google Workspace verificadas.
+
+Configure os Secrets do ambiente antes de testar o login:
+
+- `AUTH_ORIGIN` com a origem HTTPS do Worker.
+- `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` com as credenciais do cliente OAuth desse ambiente.
+- `AUTH_ALLOWED_EMAILS` com os endereços autorizados, separados por vírgula.
+- `AUTH_SESSION_SECRET` com pelo menos 32 bytes aleatórios em base64url.
+
+O botão de login aparece quando o Worker tem a configuração completa. Os testes automatizados simulam o Google e verificam o fluxo de autorização, a lista de e-mails, a assinatura da sessão e a saída.
