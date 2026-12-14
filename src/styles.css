@@ -1,0 +1,33 @@
+:root {
+  color: #77172c;
+  background: #f6efe6;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  min-width: 0;
+}
+
+main {
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 2rem;
+}
+
+section {
+  border-top: 3px solid #bd9155;
+  padding-top: 1.5rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(2.25rem, 8vw, 4rem);
+}
+
+p {
+  margin: 0.75rem 0 0;
+  color: #554447;
+}
