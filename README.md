@@ -30,4 +30,4 @@ O repositório público contém código, documentação e exemplos fictícios. A
 
 Conecte o repositório ao Cloudflare Workers Builds. Use o projeto `espaco-moments-sistema-teste` e o script `npm run deploy` para o primeiro deploy. O nome do Worker deve corresponder ao nome em `cloudflare.config.ts`.
 
-A primeira verificação remota é abrir a interface e chamar `/api/health`. Depois, vincule um D1 de teste e valide uma leitura e uma gravação com dados fictícios. Os recursos do Google entram com o fluxo de sincronização, primeiro em ambiente de teste.
+A configuração vincula o D1 `espaco-moments-sistema-teste` ao Worker. Abra a interface e chame `/api/health` para verificar a API e a conexão com o banco. O Vite usa um D1 simulado durante o desenvolvimento local. Os recursos do Google entram com o fluxo de sincronização, primeiro em ambiente de teste.
