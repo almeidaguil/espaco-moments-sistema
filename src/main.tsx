@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import officialLogo from './assets/espaco-moments-logo-principal.png'
+import { Workspace } from './workspace'
 import './styles.css'
 
 type Session = { enabled: boolean; email: string | null }
@@ -20,6 +21,8 @@ function App() {
     return () => controller.abort()
   }, [])
 
+  if (session?.email) return <Workspace email={session.email} />
+
   return (
     <main>
       <section className="brand" aria-labelledby="title">
@@ -28,14 +31,7 @@ function App() {
         </h1>
         <p className="environment">Ambiente de teste</p>
         {loginFailed && <p role="alert">Não foi possível entrar. Use o e-mail Google autorizado para a equipe.</p>}
-        {session?.enabled && (session.email ? (
-          <form method="post" action="/api/auth/logout" className="access">
-            <p>{session.email}</p>
-            <button type="submit">Sair</button>
-          </form>
-        ) : (
-          <a className="access" href="/api/auth/google">Entrar com Google</a>
-        ))}
+        {session?.enabled && <a className="access" href="/api/auth/google">Entrar com Google</a>}
       </section>
     </main>
   )

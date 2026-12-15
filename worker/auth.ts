@@ -163,11 +163,8 @@ export async function handleAuthRequest(request: Request, url: URL, env: AuthEnv
   if (request.method !== method) return new Response(null, { status: 405, headers: { ...responseHeaders, Allow: method } })
 
   if (url.pathname === '/api/auth/session') {
-    const session = enabled ? await readToken(request, SESSION_COOKIE, config, 'session') : undefined
-    const email = session && typeof session.email === 'string' && session.sub && config?.allowedEmails.has(session.email)
-      ? session.email
-      : null
-    return Response.json({ enabled, email }, { headers: responseHeaders })
+    const user = enabled ? await readSession(request, config) : undefined
+    return Response.json({ enabled, email: user?.email ?? null }, { headers: responseHeaders })
   }
   if (!enabled) return Response.json({ error: 'Login indisponível.' }, { status: 503, headers: responseHeaders })
 
@@ -182,4 +179,16 @@ export async function handleAuthRequest(request: Request, url: URL, env: AuthEnv
     default:
       return new Response(null, { status: 404, headers: responseHeaders })
   }
+}
+
+async function readSession(request: Request, config: AuthConfig) {
+  const session = await readToken(request, SESSION_COOKIE, config, 'session')
+  if (!session?.sub || typeof session.email !== 'string' || !config.allowedEmails.has(session.email)) return
+  return { id: session.sub, email: session.email }
+}
+
+export async function authenticatedUser(request: Request, url: URL, env: AuthEnvironment) {
+  const config = getConfig(env)
+  if (!config || config.origin !== url.origin) return
+  return readSession(request, config)
 }

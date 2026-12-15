@@ -1,6 +1,7 @@
 import type { D1Database } from '@cloudflare/workers-types'
 
 import { handleAuthRequest, type AuthEnvironment } from './auth'
+import { handleAppRequest } from './app'
 
 export default {
   async fetch(request: Request, env: AuthEnvironment & { DB: D1Database }): Promise<Response> {
@@ -26,6 +27,7 @@ export default {
       }
     }
 
-    return await handleAuthRequest(request, url, env) ?? Response.json({ error: 'Rota não encontrada.' }, { status: 404 })
+    return await handleAuthRequest(request, url, env) ?? await handleAppRequest(request, url, env) ??
+      Response.json({ error: 'Rota não encontrada.' }, { status: 404 })
   },
 }
