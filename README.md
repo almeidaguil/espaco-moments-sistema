@@ -57,6 +57,8 @@ O botão de login aparece quando o Worker tem a configuração completa. Os test
 
 O Worker mantém uma fila no D1 e executa a reconciliação a cada dois minutos. Para ativá-la, habilite Drive, Calendar e Gmail no projeto Google e autorize a conta proprietária com os escopos `drive`, `calendar.events` e `gmail.send`. O token de renovação dessa autorização fica no Secret `GOOGLE_SYNC_REFRESH_TOKEN`.
 
+Na autorização da conta proprietária, solicite acesso offline com `access_type=offline` e `prompt=consent`. Guarde o `refresh_token` da troca do código diretamente no Secret do Worker que compartilha as credenciais do cliente OAuth usado na autorização. Para um aplicativo externo com status Testing, o token desses escopos expira após sete dias. Verifique o status e os requisitos de autorização antes da virada. [Autorização de aplicativos web do Google](https://developers.google.com/identity/protocols/oauth2/web-server) · [Validade do token de renovação](https://developers.google.com/identity/protocols/oauth2#expiration)
+
 Configure `GOOGLE_DRIVE_ROOT_ID` e `GOOGLE_DRIVE_PROPOSALS_ID` para as pastas de eventos e de propostas. Configure `GOOGLE_CALENDAR_EVENTS_ID`, `GOOGLE_CALENDAR_FINANCE_ID`, `GOOGLE_CALENDAR_DESIGN_ID` e `GOOGLE_CALENDAR_DELIVERY_ID` para as quatro agendas. Use `GOOGLE_ALERT_FROM` com o endereço que autorizou o Gmail e `GOOGLE_ALERT_TO` com os e-mails da equipe, separados por vírgula. No ambiente de teste, use pastas, agendas e destinatários de teste.
 
 ### Ensaio de migração e ambientes

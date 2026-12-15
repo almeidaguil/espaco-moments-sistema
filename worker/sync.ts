@@ -27,10 +27,10 @@ async function ensureDrive(db: D1Database, client: GoogleClient, key: string, qu
   create: () => Promise<{ id: string; webViewLink?: string }>, options: { moveWithEvent?: boolean; reuseFolderName?: boolean } = {}) {
   const saved = await driveLink(db, key)
   if (saved) {
-    if (options.moveWithEvent) {
-      const currentParent = saved.parent_id ?? await client.folderParent(saved.drive_id)
+    if (options.moveWithEvent && saved.parent_id !== parent) {
+      const currentParent = await client.folderParent(saved.drive_id)
       if (currentParent && currentParent !== parent) await client.moveFolder(saved.drive_id, currentParent, parent, name)
-      if (currentParent && saved.parent_id !== parent) {
+      if (currentParent) {
         await db.prepare('UPDATE google_drive_links SET parent_id=? WHERE resource_key=?').bind(parent,key).run()
       }
     }
@@ -156,10 +156,10 @@ async function synchronizeCalendar(db: D1Database, client: GoogleClient, id: str
     const fingerprint = JSON.stringify(item)
     if (saved?.fingerprint === fingerprint) continue
     if (changes === 8) return false
-    if (saved && saved.calendar_id !== item.calendar) await client.removeCalendarEvent(saved.calendar_id, saved.event_id)
     const known = saved?.calendar_id === item.calendar
     const eventId = known ? saved.event_id : await calendarId(id, item)
     await client.calendarEvent(item, eventId, known)
+    if (saved && !known) await client.removeCalendarEvent(saved.calendar_id, saved.event_id)
     await db.prepare(`INSERT INTO google_calendar_links VALUES (?,?,?,?,?,?) ON CONFLICT(quote_id,resource_key) DO UPDATE SET
       calendar_id=excluded.calendar_id,event_id=excluded.event_id,starts_at=excluded.starts_at,fingerprint=excluded.fingerprint`)
       .bind(id,item.key,item.calendar,eventId,item.startsAt,fingerprint).run()
