@@ -22,7 +22,7 @@ async function request(path: string, init?: RequestInit, environment: AuthEnviro
 
 test('sem credenciais a API mantém o login fechado', async () => {
   const session = await request('/api/auth/session', undefined, {})
-  assert.deepEqual(await session.json(), { enabled: false, email: null })
+  assert.deepEqual(await session.json(), { enabled: false, email: null, environment: 'teste' })
   assert.equal((await request('/api/auth/google', undefined, {})).status, 503)
   assert.equal((await request('https://outro.example/api/auth/google')).status, 503)
 })
@@ -84,17 +84,17 @@ test('callback aceita assinatura e identidade Google válidas e nega contas fora
   const sessionCookie = accepted.headers.getSetCookie().find((value) => value.startsWith('__Host-moments-session='))!
   const cookieHeader = { Cookie: sessionCookie.split(';')[0] }
   const session = await request('/api/auth/session', { headers: cookieHeader })
-  assert.deepEqual(await session.json(), { enabled: true, email })
+  assert.deepEqual(await session.json(), { enabled: true, email, environment: 'teste' })
 
   const revoked = await request('/api/auth/session', { headers: cookieHeader }, { ...env, AUTH_ALLOWED_EMAILS: 'outro@moments.example' })
-  assert.deepEqual(await revoked.json(), { enabled: true, email: null })
+  assert.deepEqual(await revoked.json(), { enabled: true, email: null, environment: 'teste' })
 
   const [name, jwt] = cookieHeader.Cookie.split('=')
   const [header, claims, signature] = jwt.split('.')
   const invalid = await request('/api/auth/session', {
     headers: { Cookie: `${name}=${header}.${claims}.${signature[0] === 'A' ? 'B' : 'A'}${signature.slice(1)}` },
   })
-  assert.deepEqual(await invalid.json(), { enabled: true, email: null })
+  assert.deepEqual(await invalid.json(), { enabled: true, email: null, environment: 'teste' })
 
   email = 'nao-autorizado@moments.example'
   const denied = await completeLogin()

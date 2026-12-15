@@ -1,6 +1,7 @@
 import { base64url, createRemoteJWKSet, jwtVerify, SignJWT } from 'jose'
 
 export type AuthEnvironment = {
+  ENVIRONMENT?: 'prod' | 'teste'
   AUTH_ORIGIN?: string
   AUTH_SESSION_SECRET?: string
   AUTH_ALLOWED_EMAILS?: string
@@ -164,7 +165,7 @@ export async function handleAuthRequest(request: Request, url: URL, env: AuthEnv
 
   if (url.pathname === '/api/auth/session') {
     const user = enabled ? await readSession(request, config) : undefined
-    return Response.json({ enabled, email: user?.email ?? null }, { headers: responseHeaders })
+    return Response.json({ enabled, email: user?.email ?? null, environment: env.ENVIRONMENT ?? 'teste' }, { headers: responseHeaders })
   }
   if (!enabled) return Response.json({ error: 'Login indisponível.' }, { status: 503, headers: responseHeaders })
 

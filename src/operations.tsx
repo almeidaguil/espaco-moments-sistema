@@ -164,6 +164,7 @@ export function Agenda() {
       <div><strong>{event.reference} · {event.client}</strong><p>{event.eventType} · {event.place} · {event.phase}</p>
         <p>Montagem {dateTime.format(event.setupAt)} · Evento {dateTime.format(event.eventAt)} · Término {dateTime.format(event.endAt)}</p>
         <p>Entrega prevista {dateOnly.format(event.deliveryDueAt)}{event.galleryExpiresAt !== null && ` · Galeria até ${dateOnly.format(event.galleryExpiresAt)}`}</p></div>
+      {event.driveUrl && <a href={event.driveUrl} target="_blank" rel="noreferrer">Pasta do evento</a>}
       <button type="button" aria-expanded={open === event.quoteId} onClick={() => setOpen(open === event.quoteId ? '' : event.quoteId)}>{open === event.quoteId ? 'Fechar ficha' : 'Abrir ficha'}</button>
       {open === event.quoteId && <div className="stack full-row" key={event.revision}>
         {event.phase !== 'Cancelado' && <form className="stack" onSubmit={(submission) => save(submission, event, false)}>

@@ -34,7 +34,7 @@ export type PaymentInput = z.infer<typeof paymentSchema>
 export type EventRecord = {
   quoteId: string; reference: string; client: string; eventType: string; eventAt: number; setupAt: number; endAt: number; cutoffAt: number;
   place: string; phase: (typeof eventPhases)[number]; personalization: (typeof personalizationPhases)[number]; revision: string;
-  deliveryDueAt: number; deliveredAt: number | null; galleryExpiresAt: number | null; details: EventUpdate['details'];
+  deliveryDueAt: number; deliveredAt: number | null; galleryExpiresAt: number | null; driveUrl: string | null; details: EventUpdate['details'];
   reschedules: { oldEventAt: number; newEventAt: number; oldPlace: string; newPlace: string; reason: string; changedAt: number }[];
 }
 

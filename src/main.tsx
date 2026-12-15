@@ -5,7 +5,7 @@ import officialLogo from './assets/espaco-moments-logo-principal.png'
 import { Workspace } from './workspace'
 import './styles.css'
 
-type Session = { enabled: boolean; email: string | null }
+type Session = { enabled: boolean; email: string | null; environment: 'prod' | 'teste' }
 
 function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -29,7 +29,7 @@ function App() {
         <h1 className="brand-logo" id="title">
           <img src={officialLogo} width={1890} height={1417} alt="Espaço Moments by Espaço Personalize" />
         </h1>
-        <p className="environment">Ambiente de teste</p>
+        <p className="environment">{session?.environment === 'prod' ? 'Acesso da equipe' : 'Ambiente de teste'}</p>
         {loginFailed && <p role="alert">Não foi possível entrar. Use o e-mail Google autorizado para a equipe.</p>}
         {session?.enabled && <a className="access" href="/api/auth/google">Entrar com Google</a>}
       </section>

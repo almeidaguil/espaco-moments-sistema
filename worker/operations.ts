@@ -74,14 +74,15 @@ export async function changeQuoteState(db: D1Database, id: string, state: Exclud
   return { state }
 }
 
-export async function listEvents(db: D1Database): Promise<EventRecord[]> {
+export async function listEvents(db: D1Database, id: string | null = null): Promise<EventRecord[]> {
   const [eventRows, changes] = await db.batch([
     db.prepare(`SELECT e.quote_id AS quoteId, q.year, q.number, q.client, q.event_type AS eventType,
       e.event_at AS eventAt,e.setup_at AS setupAt,e.end_at AS endAt,e.cutoff_at AS cutoffAt,e.place,e.phase,e.personalization,
-      e.revision,e.delivery_due_at AS deliveryDueAt,e.delivery_at AS deliveredAt,e.gallery_expires_at AS galleryExpiresAt,
-      e.details_json AS detailsJson FROM events e JOIN quotes q ON q.id=e.quote_id ORDER BY e.event_at`),
+      e.revision,e.delivery_due_at AS deliveryDueAt,e.delivery_at AS deliveredAt,e.gallery_expires_at AS galleryExpiresAt,g.web_url AS driveUrl,
+      e.details_json AS detailsJson FROM events e JOIN quotes q ON q.id=e.quote_id
+      LEFT JOIN google_drive_links g ON g.resource_key='event-'||e.quote_id WHERE (? IS NULL OR e.quote_id=?) ORDER BY e.event_at`).bind(id,id),
     db.prepare(`SELECT quote_id AS quoteId,old_event_at AS oldEventAt,new_event_at AS newEventAt,old_place AS oldPlace,
-      new_place AS newPlace,reason,changed_at AS changedAt FROM event_reschedules ORDER BY changed_at DESC`),
+      new_place AS newPlace,reason,changed_at AS changedAt FROM event_reschedules WHERE (? IS NULL OR quote_id=?) ORDER BY changed_at DESC`).bind(id,id),
   ])
   const byEvent = new Map<string, EventRecord['reschedules']>()
   for (const { quoteId, ...entry } of changes.results as ({ quoteId: string } & EventRecord['reschedules'][number])[]) {
@@ -157,13 +158,13 @@ export async function rescheduleEvent(db: D1Database, id: string, input: Resched
   return { overlaps: overlap.results.map((row) => reference(row.year,row.number)) }
 }
 
-export async function listFinance(db: D1Database, now = Date.now()): Promise<FinanceRow[]> {
+export async function listFinance(db: D1Database, now = Date.now(), id: string | null = null): Promise<FinanceRow[]> {
   const [items, payments] = await db.batch([
     db.prepare(`SELECT i.quote_id AS quoteId,i.number,i.label,i.due_at AS dueAt,i.effective_due_at AS effectiveDueAt,
       i.amount_cents AS amountCents,q.client,q.state,q.year,q.number AS quoteNumber FROM installments i JOIN quotes q ON q.id=i.quote_id
-      ORDER BY i.effective_due_at,i.quote_id,i.number`),
+      WHERE (? IS NULL OR i.quote_id=?) ORDER BY i.effective_due_at,i.quote_id,i.number`).bind(id,id),
     db.prepare(`SELECT id,quote_id AS quoteId,installment_number AS installmentNumber,amount_cents AS amountCents,paid_at AS paidAt,
-      method,notes,receipt FROM installment_payments ORDER BY paid_at,recorded_at`),
+      method,notes,receipt FROM installment_payments WHERE (? IS NULL OR quote_id=?) ORDER BY paid_at,recorded_at`).bind(id,id),
   ])
   const byInstallment = new Map<string, FinanceRow['payments']>()
   for (const { quoteId, installmentNumber, ...payment } of payments.results as PaymentInput[]) {

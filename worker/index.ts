@@ -1,10 +1,14 @@
-import type { D1Database } from '@cloudflare/workers-types'
+import type { D1Database, ExecutionContext } from '@cloudflare/workers-types'
 
 import { handleAuthRequest, type AuthEnvironment } from './auth'
-import { handleAppRequest } from './app'
+import { handleAppRequest, scheduleSync } from './app'
+import type { GoogleEnvironment } from './google'
+import { expireQuotes } from './operations'
+
+type Environment = AuthEnvironment & GoogleEnvironment & { DB: D1Database }
 
 export default {
-  async fetch(request: Request, env: AuthEnvironment & { DB: D1Database }): Promise<Response> {
+  async fetch(request: Request, env: Environment, context: ExecutionContext): Promise<Response> {
     const url = new URL(request.url)
 
     if (url.pathname === '/api/health') {
@@ -27,7 +31,11 @@ export default {
       }
     }
 
-    return await handleAuthRequest(request, url, env) ?? await handleAppRequest(request, url, env) ??
+    return await handleAuthRequest(request, url, env) ?? await handleAppRequest(request, url, env, context) ??
       Response.json({ error: 'Rota não encontrada.' }, { status: 404 })
+  },
+  async scheduled(_event: unknown, env: Environment, context: ExecutionContext) {
+    await expireQuotes(env.DB)
+    scheduleSync(env, context)
   },
 }

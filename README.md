@@ -52,3 +52,15 @@ Configure os Secrets do ambiente antes de testar o login:
 - `AUTH_SESSION_SECRET` com pelo menos 32 bytes aleatórios em base64url.
 
 O botão de login aparece quando o Worker tem a configuração completa. Os testes automatizados simulam o Google e verificam o fluxo de autorização, a lista de e-mails, a assinatura da sessão e a saída.
+
+### Drive, Agenda e alertas
+
+O Worker mantém uma fila no D1 e executa a reconciliação a cada dois minutos. Para ativá-la, habilite Drive, Calendar e Gmail no projeto Google e autorize a conta proprietária com os escopos `drive`, `calendar.events` e `gmail.send`. O token de renovação dessa autorização fica no Secret `GOOGLE_SYNC_REFRESH_TOKEN`.
+
+Configure `GOOGLE_DRIVE_ROOT_ID` e `GOOGLE_DRIVE_PROPOSALS_ID` para as pastas de eventos e de propostas. Configure `GOOGLE_CALENDAR_EVENTS_ID`, `GOOGLE_CALENDAR_FINANCE_ID`, `GOOGLE_CALENDAR_DESIGN_ID` e `GOOGLE_CALENDAR_DELIVERY_ID` para as quatro agendas. Use `GOOGLE_ALERT_FROM` com o endereço que autorizou o Gmail e `GOOGLE_ALERT_TO` com os e-mails da equipe, separados por vírgula. No ambiente de teste, use pastas, agendas e destinatários de teste.
+
+### Ensaio de migração e ambientes
+
+Use `python scripts/migrar-legado.py <copia-v2.xlsx>` com `openpyxl` instalado. O comando ensaia a importação duas vezes em memória e compara contagens e valores. Os registros `TESTE` ficam fora da migração. A opção `--rehearse-demos` permite verificá-los em memória. Para obter SQL com os registros conferidos, use `--sql-out dados/<nome>.sql` e mantenha esse arquivo fora do Git.
+
+O deploy padrão da branch `main` usa o Worker e o D1 de teste. O modo `prod` usa o Worker e banco `espaco-moments-sistema-prod`. `npx cf build --mode prod` somente compila. Na entrada em operação, aplique as migrações aprovadas no D1 de produção, importe os dados conferidos, configure as credenciais desse ambiente e execute `npm run deploy -- --mode prod`.

@@ -7,21 +7,23 @@ import { calculateQuote, getQuoteTerms, suggestPaymentPlan, validateSchedule } f
 
 type QuoteRow = {
   id: string; year: number; number: number; state: QuoteState; client: string; event_type: string; place: string;
-  event_at: number; total_cents: number; request_json: string; snapshot_json: string
+  event_at: number; total_cents: number; created_by: string; request_json: string; snapshot_json: string
 }
 
 export type QuoteSnapshot = { draft: QuoteDraft; proposal: QuotePreview }
 
 const MINUTE = 60_000
 
-function summary(row: Omit<QuoteRow, 'request_json' | 'snapshot_json'>) {
+type QuoteListRow = Omit<QuoteRow, 'request_json' | 'snapshot_json' | 'created_by'>
+
+function summary(row: QuoteListRow) {
   return { id: row.id, reference: reference(row.year, row.number), state: row.state, client: row.client,
     eventType: row.event_type, place: row.place, eventAt: row.event_at, totalCents: row.total_cents }
 }
 
 export async function listQuotes(db: D1Database) {
   const result = await db.prepare(`SELECT id, year, number, state, client, event_type, place, event_at, total_cents
-    FROM quotes ORDER BY created_at DESC, id DESC`).all<Omit<QuoteRow, 'request_json' | 'snapshot_json'>>()
+    FROM quotes ORDER BY created_at DESC, id DESC`).all<QuoteListRow>()
   return result.results.map(summary)
 }
 
@@ -95,6 +97,8 @@ export async function saveQuote(db: D1Database, input: QuoteSave, actor: string,
       created_by,request_json,snapshot_json) SELECT ?,year,last_number,'awaiting',?,?,?,?,?,?,?,?,?,?,? FROM quote_sequences WHERE year = ?
       ON CONFLICT(id) DO NOTHING`).bind(id, draft.client, draft.eventType, draft.place, now, proposal.expiresAt, draft.eventAt,
         proposal.eventEndAt, proposal.totalCents, actor, received, JSON.stringify(snapshot), year),
+    db.prepare(`INSERT INTO sync_jobs(quote_id,revision,next_attempt_at) VALUES(?,?,?) ON CONFLICT(quote_id) DO NOTHING`)
+      .bind(id, crypto.randomUUID(), now),
   ])
   const saved = await getQuote(db, id)
   if (received !== saved.request_json) throw new HttpError(409, 'Esta tentativa já gravou um orçamento com outros dados.')
