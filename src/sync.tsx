@@ -26,14 +26,13 @@ export function Synchronization() {
   }
 
   return <section className="card stack">
-    <h2>Sincronização com Google</h2>
-    <button type="button" onClick={() => void refresh()}>Atualizar</button>
+    <header className="panel-header"><h2>Fila de sincronização</h2><button type="button" onClick={() => void refresh()}>Atualizar</button></header>
     {notice && <p className="notice" role="status">{notice}</p>}
     {!info && !notice && <p role="status">Carregando fila…</p>}
     {info && !info.enabled && <p className="notice">A fila guarda as alterações enquanto as integrações Google aguardam ativação.</p>}
-    {info?.jobs.length === 0 && <p>Nenhuma sincronização pendente.</p>}
+    {info?.jobs.length === 0 && <p className="empty-state">Nenhuma sincronização pendente.</p>}
     {info?.jobs.map((job) => <article className="history-row" key={job.id}>
-      <div><strong>{job.reference} · {job.client}</strong><p>{job.error ?? 'Sincronização pendente'}</p>
+      <div className="record-title"><p className="reference">{job.reference}</p><strong>{job.client}</strong><p>{job.error ?? 'Sincronização pendente'}</p>
         {info.enabled && <p>Tentativas: {job.attempts} · Próxima verificação: {dateTime.format(job.nextAttemptAt)}</p>}</div>
       {info.enabled && <button disabled={working} type="button" onClick={() => void retry(job.id)}>Tentar novamente</button>}
     </article>)}

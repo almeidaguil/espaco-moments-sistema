@@ -18,6 +18,7 @@ const loginErrors = new Map([
 
 function App() {
   const [session, setSession] = useState<Session | null>(null)
+  const [sessionFailed, setSessionFailed] = useState(false)
   const login = new URLSearchParams(window.location.search)
   const loginError = login.get('login') === 'erro' && (loginErrors.get(login.get('motivo') ?? '') ?? 'Não foi possível entrar com o Google.')
 
@@ -25,24 +26,32 @@ function App() {
     const controller = new AbortController()
     fetch('/api/auth/session', { signal: controller.signal })
       .then(async (response) => {
-        if (response.ok) setSession(await response.json())
+        if (!response.ok) throw new Error()
+        setSession(await response.json())
       })
-      .catch(() => {})
+      .catch(() => { if (!controller.signal.aborted) setSessionFailed(true) })
     return () => controller.abort()
   }, [])
 
-  if (session?.email) return <Workspace email={session.email} />
+  if (session?.email) return <Workspace email={session.email} environment={session.environment} />
 
   return (
-    <main>
-      <section className="brand" aria-labelledby="title">
-        <h1 className="brand-logo" id="title">
+    <main className="login-screen">
+      <div className="login-layout">
+        <div className="login-brand">
           <img src={officialLogo} width={1890} height={1417} alt="Espaço Moments by Espaço Personalize" />
-        </h1>
-        <p className="environment">{session?.environment === 'prod' ? 'Acesso da equipe' : 'Ambiente de teste'}</p>
-        {loginError && <p role="alert">{loginError}</p>}
-        {session?.enabled && <a className="access" href="/api/auth/google">Entrar com Google</a>}
-      </section>
+        </div>
+        <section className="login-content" aria-labelledby="login-title">
+          {session?.environment === 'teste' && <p className="environment">Ambiente de teste</p>}
+          <h1 id="login-title">Entrar no sistema</h1>
+          {session?.enabled && <p>Use a conta Google autorizada para sua equipe.</p>}
+          {loginError && <p className="notice" role="alert">{loginError}</p>}
+          {session?.enabled && <a className="button primary" href="/api/auth/google">Entrar com Google</a>}
+          {sessionFailed && <p className="notice" role="alert">Não foi possível verificar o acesso. Atualize a página para tentar novamente.</p>}
+          {!session && !sessionFailed && <p role="status">Verificando acesso…</p>}
+          {session && !session.enabled && <p role="status">O login está indisponível neste ambiente.</p>}
+        </section>
+      </div>
     </main>
   )
 }

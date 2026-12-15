@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 
-import { dateOnly, dateTime, fromLocalTime, money, stateLabels, toLocalTime, type QuoteState, type QuoteSummary } from '../shared/domain'
+import { dateOnly, dateTime, fromLocalTime, money, stateLabels, toLocalTime, zone, type QuoteState, type QuoteSummary } from '../shared/domain'
 import { eventFields, eventPhases, personalizationPhases, type EventRecord, type FinanceRow } from '../shared/operations'
 import { api, asCents, errorMessage } from './api'
 
 const brl = (cents: number) => money.format(cents / 100)
+const eventDay = new Intl.DateTimeFormat('pt-BR', { timeZone: zone, day: '2-digit' })
+const eventMonth = new Intl.DateTimeFormat('pt-BR', { timeZone: zone, month: 'short' })
 
 export function QuoteHistory({ quotes, setQuotes }: { quotes: QuoteSummary[]; setQuotes: (quotes: QuoteSummary[]) => void }) {
   const [notice, setNotice] = useState('')
@@ -24,25 +26,33 @@ export function QuoteHistory({ quotes, setQuotes }: { quotes: QuoteSummary[]; se
     finally { setBusy('') }
   }
 
-  return <section className="card stack">
-    <h2>Histórico de orçamentos</h2>
+  return <section className="card stack records-card" aria-label="Propostas emitidas">
     {notice && <p className="notice" role="status">{notice}</p>}
-    {!quotes.length && <p>Nenhum orçamento foi emitido.</p>}
-    {quotes.map((quote) => <article className="history-row" key={quote.id}>
-      <div><strong>{quote.reference} · {quote.client}</strong><p>{quote.eventType} · {dateTime.format(quote.eventAt)} · {quote.place}</p></div>
-      <div><strong>{brl(quote.totalCents)}</strong><p>{stateLabels[quote.state]}</p></div>
-      <a href={`/api/quotes/${quote.id}/pdf`} target="_blank" rel="noreferrer">Abrir PDF</a>
-      {(quote.state === 'awaiting' || quote.state === 'contracted') && <form className="inline" onSubmit={(event) => move(event, quote)}>
-        <label className="sr-only" htmlFor={`status-${quote.id}`}>Nova situação da proposta {quote.reference}</label>
-        <select id={`status-${quote.id}`} name="state" required defaultValue="" disabled={!!busy}>
-          <option value="">Alterar situação</option>
-          {quote.state === 'awaiting' && <><option value="contracted">Marcar como contratado</option><option value="declined">Não aprovado</option></>}
-          <option value="canceled">Cancelado</option>
-        </select>
-        <button type="submit" disabled={!!busy}>Aplicar</button>
-      </form>}
-      {quote.state === 'canceled' && <p>Confira manualmente multa, restituição e saldo se houve pagamento.</p>}
-    </article>)}
+    {!quotes.length && <p className="empty-state">Nenhum orçamento foi emitido.</p>}
+    {quotes.length > 0 && <div className="record-list">
+      <div className="quote-record record-head" aria-hidden="true">
+        <span>Proposta</span><span>Evento</span><span>Investimento</span><span>Situação</span><span>Ações</span>
+      </div>
+      {quotes.map((quote) => <article className="quote-record" key={quote.id}>
+        <div className="record-title"><p className="reference">{quote.reference}</p><strong>{quote.client}</strong></div>
+        <div className="record-event"><strong>{quote.eventType}</strong><p>{dateTime.format(quote.eventAt)}</p><p>{quote.place}</p></div>
+        <strong className="record-value">{brl(quote.totalCents)}</strong>
+        <div><span className="status-label" data-state={quote.state}>{stateLabels[quote.state]}</span></div>
+        <div className="record-actions">
+          <a className="button" href={`/api/quotes/${quote.id}/pdf`} target="_blank" rel="noreferrer">Abrir PDF</a>
+          {(quote.state === 'awaiting' || quote.state === 'contracted') && <form className="inline" onSubmit={(event) => move(event, quote)}>
+            <label className="sr-only" htmlFor={`status-${quote.id}`}>Nova situação da proposta {quote.reference}</label>
+            <select id={`status-${quote.id}`} name="state" required defaultValue="" disabled={!!busy}>
+              <option value="">Alterar situação</option>
+              {quote.state === 'awaiting' && <><option value="contracted">Marcar como contratado</option><option value="declined">Não aprovado</option></>}
+              <option value="canceled">Cancelado</option>
+            </select>
+            <button type="submit" disabled={!!busy}>Aplicar</button>
+          </form>}
+        </div>
+        {quote.state === 'canceled' && <p className="record-note">Confira manualmente multa, restituição e saldo se houve pagamento.</p>}
+      </article>)}
+    </div>}
   </section>
 }
 
@@ -86,23 +96,36 @@ export function Finance() {
   const visible = rows?.filter((row) => filter === 'all' || (filter === 'open' && row.status !== 'Pago' && row.status !== 'Cancelado') || row.status === filter)
 
   return <section className="stack">
-    <div className="card stack"><h2>Recebimentos</h2><div className="fields summary-cards">
-      {totals.map(([title, cents]) => <div key={title}><p>{title}</p><strong>{brl(cents)}</strong></div>)}
-    </div></div>
+    {rows && <dl className="card summary-cards" aria-label="Totais de recebimentos">
+      {totals.map(([title, cents]) => <div key={title}>
+        <dt>{title}</dt><dd className={title === 'Vencido' && cents > 0 ? 'overdue' : undefined}>{brl(cents)}</dd>
+      </div>)}
+    </dl>}
     {notice && <p className="notice" role="status">{notice}</p>}
     <div className="card stack">
-      <label>Situação<select value={filter} onChange={(event) => setFilter(event.target.value)}>
-        <option value="open">Em aberto</option><option value="all">Todas</option><option value="Atrasado">Atrasado</option>
-        <option value="Pago">Pago</option><option value="Cancelado">Cancelado</option>
-      </select></label>
+      <header className="panel-header">
+        <h2>Parcelas</h2>
+        <label>Situação<select value={filter} onChange={(event) => setFilter(event.target.value)}>
+          <option value="open">Em aberto</option><option value="all">Todas</option><option value="Atrasado">Atrasado</option>
+          <option value="Pago">Pago</option><option value="Cancelado">Cancelado</option>
+        </select></label>
+      </header>
       {!rows && !notice && <p role="status">Carregando parcelas…</p>}
-      {visible?.length === 0 && <p>Nenhuma parcela nessa situação.</p>}
+      {visible?.length === 0 && <p className="empty-state">Nenhuma parcela nessa situação.</p>}
       {visible?.map((row) => {
         const key = `${row.quoteId}/${row.number}`
         const balance = row.amountCents - row.receivedCents
         return <article key={key} className="stack history-row">
-          <div><strong>{row.reference} · {row.client} · {row.label}</strong>
-            <p>{row.status} · Vencimento em {dateTime.format(row.effectiveDueAt)}</p><p>Previsto {brl(row.amountCents)} · Recebido {brl(row.receivedCents)} · Saldo {brl(balance)}</p></div>
+          <div className="panel-header">
+            <div className="record-title"><p className="reference">{row.reference} · {row.label}</p><strong>{row.client}</strong>
+              <p>Vencimento em {dateTime.format(row.effectiveDueAt)}</p></div>
+            <span className="status-label" data-state={row.status}>{row.status}</span>
+          </div>
+          <dl className="money-breakdown">
+            <div><dt>Previsto</dt><dd>{brl(row.amountCents)}</dd></div>
+            <div><dt>Recebido</dt><dd>{brl(row.receivedCents)}</dd></div>
+            <div><dt>Saldo</dt><dd>{brl(balance)}</dd></div>
+          </dl>
           {row.payments.length > 0 && <details><summary>Histórico de pagamentos</summary><ul>{row.payments.map((item) => <li key={item.id}>
             {dateOnly.format(item.paidAt)} · {brl(item.amountCents)} · {item.method}{item.notes && ` · ${item.notes}`} {item.receipt && <a href={item.receipt} target="_blank" rel="noreferrer">Comprovante</a>}
           </li>)}</ul></details>}
@@ -156,16 +179,31 @@ export function Agenda() {
   }
 
   return <section className="card stack">
-    <h2>Agenda e operação</h2>
     {notice && <p className="notice" role="status">{notice}</p>}
     {!events && !notice && <p role="status">Carregando agenda…</p>}
-    {events?.length === 0 && <p>Nenhum evento contratado.</p>}
+    {events?.length === 0 && <p className="empty-state">Nenhum evento contratado.</p>}
     {events?.map((event) => <article className="stack history-row" key={event.quoteId}>
-      <div><strong>{event.reference} · {event.client}</strong><p>{event.eventType} · {event.place} · {event.phase}</p>
-        <p>Montagem {dateTime.format(event.setupAt)} · Evento {dateTime.format(event.eventAt)} · Término {dateTime.format(event.endAt)}</p>
-        <p>Entrega prevista {dateOnly.format(event.deliveryDueAt)}{event.galleryExpiresAt !== null && ` · Galeria até ${dateOnly.format(event.galleryExpiresAt)}`}</p></div>
-      {event.driveUrl && <a href={event.driveUrl} target="_blank" rel="noreferrer">Pasta do evento</a>}
-      <button type="button" aria-expanded={open === event.quoteId} onClick={() => setOpen(open === event.quoteId ? '' : event.quoteId)}>{open === event.quoteId ? 'Fechar ficha' : 'Abrir ficha'}</button>
+      <div className="agenda-item">
+        <time className="event-date" dateTime={new Date(event.eventAt).toISOString()}>
+          <strong>{eventDay.format(event.eventAt)}</strong><span>{eventMonth.format(event.eventAt)}</span>
+        </time>
+        <div className="record-title">
+          <p className="reference">{event.reference} · {event.eventType}</p>
+          <strong>{event.client}</strong><p>{event.place}</p>
+        </div>
+        <span className="status-label" data-state={event.phase}>{event.phase}</span>
+      </div>
+      <dl className="money-breakdown agenda-timing">
+        <div><dt>Montagem</dt><dd>{dateTime.format(event.setupAt)}</dd></div>
+        <div><dt>Evento</dt><dd>{dateTime.format(event.eventAt)}</dd></div>
+        <div><dt>Término</dt><dd>{dateTime.format(event.endAt)}</dd></div>
+        <div><dt>Entrega prevista</dt><dd>{dateOnly.format(event.deliveryDueAt)}</dd></div>
+        {event.galleryExpiresAt !== null && <div><dt>Galeria até</dt><dd>{dateOnly.format(event.galleryExpiresAt)}</dd></div>}
+      </dl>
+      <div className="inline">
+        <button type="button" aria-expanded={open === event.quoteId} onClick={() => setOpen(open === event.quoteId ? '' : event.quoteId)}>{open === event.quoteId ? 'Fechar ficha' : 'Abrir ficha'}</button>
+        {event.driveUrl && <a className="button" href={event.driveUrl} target="_blank" rel="noreferrer">Pasta do evento</a>}
+      </div>
       {open === event.quoteId && <div className="stack full-row" key={event.revision}>
         {event.phase !== 'Cancelado' && <form className="stack" onSubmit={(submission) => save(submission, event, false)}>
           <div className="fields"><label>Situação operacional<select name="phase" defaultValue={event.phase}>

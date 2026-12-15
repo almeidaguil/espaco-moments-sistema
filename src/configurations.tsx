@@ -44,8 +44,13 @@ export function Configurations({ config, onSave }: { config: StoredSettings; onS
   }
 
   return <form className="card stack" onSubmit={submit}>
-    <h2>Configurações comerciais</h2>
-    <fieldset disabled={saving}>
+    <nav className="section-nav" aria-label="Seções das configurações">
+      <a href="#prazos">Prazos e preços</a>
+      <a href="#pacotes">Pacotes</a>
+      <a href="#feriados">Feriados</a>
+      <a href="#cidades">Cidades</a>
+    </nav>
+    <fieldset disabled={saving} id="prazos">
       <legend>Prazos, preços e origem</legend>
       <div className="fields">
         {numbers.map(([key, title, multiplier, min]) => <label key={key}>{title}
@@ -59,7 +64,7 @@ export function Configurations({ config, onSave }: { config: StoredSettings; onS
           onChange={(event) => change('commercial', { ...draft.commercial, travelOriginState: event.target.value.toUpperCase() })} /></label>
       </div>
     </fieldset>
-    <fieldset disabled={saving}>
+    <fieldset disabled={saving} id="pacotes">
       <legend>Pacotes</legend>
       {draft.packages.map((item, index) => <div className="fields row-edit" key={index}>
         <label>Duração (min)<input required type="number" min={1} value={item.durationMinutes}
@@ -74,7 +79,7 @@ export function Configurations({ config, onSave }: { config: StoredSettings; onS
       </div>)}
       <button type="button" onClick={() => change('packages', [...draft.packages, { durationMinutes: 120, priceCents: 0, extraHourCents: 0, active: true }])}>Adicionar pacote</button>
     </fieldset>
-    <fieldset disabled={saving}>
+    <fieldset disabled={saving} id="feriados">
       <legend>Feriados</legend>
       {draft.holidays.map((holiday, index) => <div className="fields row-edit" key={index}>
         <label>Data<input required type="date" value={holiday.date} onChange={(event) => change('holidays', draft.holidays.map((row, i) => i === index ? { ...row, date: event.target.value } : row))} /></label>
@@ -83,7 +88,7 @@ export function Configurations({ config, onSave }: { config: StoredSettings; onS
       </div>)}
       <button type="button" onClick={() => change('holidays', [...draft.holidays, { date: '', name: '' }])}>Adicionar feriado</button>
     </fieldset>
-    <fieldset disabled={saving}>
+    <fieldset disabled={saving} id="cidades">
       <legend>Cidades de deslocamento</legend>
       {draft.cities.map((city, index) => <div className="fields row-edit" key={index}>
         <label>UF<input required pattern="[A-Z]{2}" maxLength={2} value={city.state} onChange={(event) => change('cities', draft.cities.map((row, i) => i === index ? { ...row, state: event.target.value.toUpperCase() } : row))} /></label>
@@ -96,8 +101,10 @@ export function Configurations({ config, onSave }: { config: StoredSettings; onS
       </div>)}
       <button type="button" onClick={() => change('cities', [...draft.cities, { state: '', name: '', status: 'pending', oneWayDistanceMeters: 0 }])}>Adicionar cidade</button>
     </fieldset>
-    {error && <p role="alert">{error}</p>}
-    {saved && <p role="status">Configurações salvas.</p>}
-    <button className="primary" disabled={saving} type="submit">{saving ? 'Salvando…' : 'Salvar configurações'}</button>
+    {error && <p className="notice danger" role="alert">{error}</p>}
+    {saved && <p className="notice success" role="status">Configurações salvas.</p>}
+    <div className="form-actions sticky-actions">
+      <button className="primary" disabled={saving} type="submit">{saving ? 'Salvando…' : 'Salvar configurações'}</button>
+    </div>
   </form>
 }
