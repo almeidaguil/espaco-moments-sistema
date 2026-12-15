@@ -26,7 +26,7 @@ export type CalendarResource = {
 }
 
 type DriveFile = { id: string; webViewLink?: string }
-export type LegacyCalendarEvent = { id: string; start?: { dateTime?: string }; extendedProperties?: { private?: Record<string,string> } }
+export type LegacyCalendarEvent = { id: string; status?: string; start?: { dateTime?: string }; extendedProperties?: { private?: Record<string,string> } }
 
 const drive = 'https://www.googleapis.com/drive/v3/files'
 const calendar = 'https://www.googleapis.com/calendar/v3/calendars'
@@ -158,6 +158,15 @@ export class GoogleClient {
   async removeCalendarEvent(id: string, eventId: string) {
     try { await this.request('Agenda', `${eventUrl(id)}/${encodeURIComponent(eventId)}?sendUpdates=none`, 'DELETE') }
     catch (error) { if (!absent(error)) throw error }
+  }
+
+  async legacyCalendarEvent(calendarId: string, eventId: string) {
+    const query = new URLSearchParams({ fields: 'id,status,start,extendedProperties' })
+    try {
+      const response = await this.request('Agenda', `${eventUrl(calendarId)}/${encodeURIComponent(eventId)}?${query}`, 'GET')
+      const event = await response.json() as LegacyCalendarEvent
+      if (event.id === eventId && event.status !== 'cancelled') return event
+    } catch (error) { if (!absent(error)) throw error }
   }
 
   async legacyCalendarEvents(id: string, number: string) {

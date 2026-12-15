@@ -126,6 +126,15 @@ async function adoptLegacyCalendar(db: D1Database, google: GoogleClient, config:
   id: string, number: string, installments: FinanceRow[]) {
   const existing = await db.prepare('SELECT quote_id FROM google_adopted_quotes WHERE quote_id=?').bind(id).first()
   if (existing) return
+  const storeLink = db.prepare('INSERT INTO google_calendar_links VALUES(?,?,?,?,?,?) ON CONFLICT(quote_id,resource_key) DO NOTHING')
+  const legacyId = await db.prepare('SELECT legacy_event_id FROM events WHERE quote_id=?').bind(id).first<string>('legacy_event_id')
+  if (legacyId) {
+    const event = await google.legacyCalendarEvent(config.calendars.event, legacyId)
+    const tag = event?.extendedProperties?.private?.momentsContrato
+    const startsAt = Date.parse(event?.start?.dateTime ?? '')
+    if (tag && tag !== number) throw new GoogleError('Agenda (referência divergente)', 409)
+    if (event && Number.isFinite(startsAt)) await storeLink.bind(id,'evento',config.calendars.event,event.id,startsAt,'').run()
+  }
   const parcels = new Map(installments.map((item) => [item.label, item.number]))
   for (const calendar of new Set(Object.values(config.calendars))) {
     for (const event of await google.legacyCalendarEvents(calendar, number)) {
@@ -138,8 +147,7 @@ async function adoptLegacyCalendar(db: D1Database, google: GoogleClient, config:
       if (tags.momentsTipo === 'FINANCEIRO_V23' && parcels.has(tags.momentsParcela) && ['-3','0','1','5'].includes(tags.momentsEtapa)) {
         key = `financeiro-${parcels.get(tags.momentsParcela)}-${tags.momentsEtapa}`
       }
-      if (key) await db.prepare('INSERT INTO google_calendar_links VALUES(?,?,?,?,?,?) ON CONFLICT(quote_id,resource_key) DO NOTHING')
-        .bind(id,key,calendar,event.id,at,'').run()
+      if (key) await storeLink.bind(id,key,calendar,event.id,at,'').run()
     }
   }
   await db.prepare('INSERT INTO google_adopted_quotes VALUES(?) ON CONFLICT DO NOTHING').bind(id).run()
