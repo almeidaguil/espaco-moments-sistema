@@ -11,6 +11,8 @@ const eventMonth = new Intl.DateTimeFormat('pt-BR', { timeZone: zone, month: 'sh
 export function QuoteHistory({ quotes, setQuotes }: { quotes: QuoteSummary[]; setQuotes: (quotes: QuoteSummary[]) => void }) {
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState('')
+  const [filter, setFilter] = useState<QuoteState | 'all'>('all')
+  const visible = filter === 'all' ? quotes : quotes.filter((quote) => quote.state === filter)
 
   async function move(event: FormEvent<HTMLFormElement>, quote: QuoteSummary) {
     event.preventDefault()
@@ -27,13 +29,22 @@ export function QuoteHistory({ quotes, setQuotes }: { quotes: QuoteSummary[]; se
   }
 
   return <section className="card stack records-card" aria-label="Propostas emitidas">
+    <div className="records-filter">
+      <label>Filtrar por situação
+        <select value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}>
+          <option value="all">Todas as situações</option>
+          {Object.entries(stateLabels).map(([state, label]) => <option key={state} value={state}>{label}</option>)}
+        </select>
+      </label>
+    </div>
     {notice && <p className="notice" role="status">{notice}</p>}
     {!quotes.length && <p className="empty-state">Nenhum orçamento foi emitido.</p>}
-    {quotes.length > 0 && <div className="record-list">
+    {quotes.length > 0 && !visible.length && <p className="empty-state" role="status">Nenhum orçamento nessa situação.</p>}
+    {visible.length > 0 && <div className="record-list">
       <div className="quote-record record-head" aria-hidden="true">
         <span>Proposta</span><span>Evento</span><span>Investimento</span><span>Situação</span><span>Ações</span>
       </div>
-      {quotes.map((quote) => <article className="quote-record" key={quote.id}>
+      {visible.map((quote) => <article className="quote-record" key={quote.id}>
         <div className="record-title"><p className="reference">{quote.reference}</p><strong>{quote.client}</strong></div>
         <div className="record-event"><strong>{quote.eventType}</strong><p>{dateTime.format(quote.eventAt)}</p><p>{quote.place}</p></div>
         <strong className="record-value">{brl(quote.totalCents)}</strong>
