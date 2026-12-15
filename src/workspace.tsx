@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 
-import { dateTime, money, stateLabels, type QuoteSummary, type StoredSettings } from '../shared/domain'
+import type { QuoteSummary, StoredSettings } from '../shared/domain'
 import { api, errorMessage } from './api'
 import logo from './assets/espaco-moments-logo-fundo-claro.png'
 import { Configurations } from './configurations'
 import { Quotes } from './quotes'
+import { Agenda, Finance, QuoteHistory } from './operations'
 
-const pages = { quotes: 'Orçamento', history: 'Histórico', settings: 'Configurações' } as const
+const pages = { quotes: 'Orçamento', history: 'Histórico', finance: 'Recebimentos', agenda: 'Agenda', settings: 'Configurações' } as const
 
 export function Workspace({ email }: { email: string }) {
   const [page, setPage] = useState<keyof typeof pages>('quotes')
@@ -37,15 +38,9 @@ export function Workspace({ email }: { email: string }) {
       {page === 'settings' && config && <Configurations config={config} onSave={setConfig} />}
       {page === 'quotes' && config && <Quotes config={config} openSettings={() => setPage('settings')}
         onSaved={(quote) => setHistory((items) => [quote, ...items.filter((item) => item.id !== quote.id)])} />}
-      {page === 'history' && <section className="card stack">
-        <h2>Histórico de orçamentos</h2>
-        {!history.length && <p>Nenhum orçamento foi emitido.</p>}
-        {history.map((quote) => <article className="history-row" key={quote.id}>
-          <div><strong>{quote.reference} · {quote.client}</strong><p>{quote.eventType} · {dateTime.format(quote.eventAt)} · {quote.place}</p></div>
-          <div><strong>{money.format(quote.totalCents / 100)}</strong><p>{stateLabels[quote.state]}</p></div>
-          <a href={`/api/quotes/${quote.id}/pdf`} target="_blank" rel="noreferrer">Abrir PDF</a>
-        </article>)}
-      </section>}
+      {page === 'history' && <QuoteHistory quotes={history} setQuotes={setHistory} />}
+      {page === 'finance' && <Finance />}
+      {page === 'agenda' && <Agenda />}
     </main>
   </div>
 }

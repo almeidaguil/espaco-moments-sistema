@@ -225,3 +225,34 @@ a.access,
   border-left: 3px solid #bd8e53;
   background: #fff8e7;
 }
+
+.history-row.stack {
+  display: grid;
+}
+
+.full-row {
+  width: 100%;
+}
+
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.summary-cards > div {
+  padding: 0.75rem;
+  background: #f8f1e8;
+  border-radius: 0.5rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

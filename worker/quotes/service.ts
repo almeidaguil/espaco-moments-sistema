@@ -65,8 +65,8 @@ export async function previewQuote(db: D1Database, draft: QuoteDraft, now = Date
     { label: 'Acréscimo cartão', cents: price.cardFeeCents },
   ].filter((item) => item.cents !== 0)
 
-  const overlapping = await db.prepare(`SELECT year, number, event_at FROM quotes WHERE state = 'contracted'
-    AND event_at - ? < ? AND event_end_at > ? ORDER BY event_at`).bind(60 * MINUTE, eventEndAt, draft.eventAt - 60 * MINUTE)
+  const overlapping = await db.prepare(`SELECT q.year, q.number, e.event_at FROM events e JOIN quotes q ON q.id=e.quote_id
+    WHERE q.state='contracted' AND e.setup_at < ? AND e.end_at > ? ORDER BY e.event_at`).bind(eventEndAt, draft.eventAt - 60 * MINUTE)
     .all<{year: number; number: number; event_at: number}>()
   const overlaps = overlapping.results.map((item) => ({ reference: reference(item.year, item.number), eventAt: item.event_at }))
 
