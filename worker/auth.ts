@@ -108,13 +108,16 @@ async function startGoogleLogin(config: AuthConfig) {
 
 async function finishGoogleLogin(request: Request, url: URL, config: AuthConfig) {
   const clearLogin = cookie(OAUTH_COOKIE, '', 0)
-  const rejectLogin = () => redirect('/?login=erro', clearLogin)
+  const rejectLogin = (reason: 'sessao' | 'google' | 'troca' | 'identidade' | 'conta' | 'servico') =>
+    redirect('/?login=erro&motivo=' + reason, clearLogin)
   const attempt = await readToken(request, OAUTH_COOKIE, config, 'google-login')
-  const code = url.searchParams.get('code')
-  if (!code || url.searchParams.has('error') || !attempt || typeof attempt.state !== 'string' ||
+  if (!attempt || typeof attempt.state !== 'string' ||
       typeof attempt.verifier !== 'string' || typeof attempt.nonce !== 'string' ||
-      url.searchParams.get('state') !== attempt.state) return rejectLogin()
+      url.searchParams.get('state') !== attempt.state) return rejectLogin('sessao')
+  const code = url.searchParams.get('code')
+  if (!code || url.searchParams.has('error')) return rejectLogin('google')
 
+  let idToken: string
   try {
     const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
@@ -130,12 +133,17 @@ async function finishGoogleLogin(request: Request, url: URL, config: AuthConfig)
         grant_type: 'authorization_code',
       }),
     })
-    if (!tokenResponse.ok) return rejectLogin()
+    if (!tokenResponse.ok) return rejectLogin('troca')
 
     const tokens: { id_token?: unknown } = await tokenResponse.json()
-    if (typeof tokens.id_token !== 'string') return rejectLogin()
+    if (typeof tokens.id_token !== 'string') return rejectLogin('identidade')
+    idToken = tokens.id_token
+  } catch {
+    return rejectLogin('servico')
+  }
 
-    const { payload } = await jwtVerify(tokens.id_token, googleKeys, {
+  try {
+    const { payload } = await jwtVerify(idToken, googleKeys, {
       algorithms: ['RS256'],
       issuer: GOOGLE_ISSUERS,
       audience: config.clientId,
@@ -146,12 +154,13 @@ async function finishGoogleLogin(request: Request, url: URL, config: AuthConfig)
     const isGoogleHosted = email.endsWith('@gmail.com') || (typeof payload.hd === 'string' && payload.hd.length > 0)
     const hasAuthorizedParty = payload.azp !== undefined || (Array.isArray(payload.aud) && payload.aud.length > 1)
     if (payload.nonce !== attempt.nonce || payload.email_verified !== true || !payload.sub ||
-        (hasAuthorizedParty && payload.azp !== config.clientId) || !isGoogleHosted || !config.allowedEmails.has(email)) return rejectLogin()
+        (hasAuthorizedParty && payload.azp !== config.clientId) || !isGoogleHosted) return rejectLogin('identidade')
+    if (!config.allowedEmails.has(email)) return rejectLogin('conta')
 
     const session = await signToken({ sub: payload.sub, email }, config, 'session', SESSION_SECONDS)
     return redirect('/', clearLogin, cookie(SESSION_COOKIE, session, SESSION_SECONDS))
   } catch {
-    return rejectLogin()
+    return rejectLogin('identidade')
   }
 }
 

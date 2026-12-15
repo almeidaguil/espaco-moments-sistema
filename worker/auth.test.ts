@@ -40,7 +40,7 @@ test('login usa PKCE e recusa callback sem estado válido', async () => {
   const callback = await request('/api/auth/google/callback?code=ficticio&state=invalido', {
     headers: { Cookie: start.headers.getSetCookie()[0].split(';')[0] },
   })
-  assert.equal(callback.headers.get('Location'), '/?login=erro')
+  assert.equal(callback.headers.get('Location'), '/?login=erro&motivo=sessao')
   assert.match(callback.headers.getSetCookie()[0], /Max-Age=0/)
 })
 
@@ -50,6 +50,7 @@ test('callback aceita assinatura e identidade Google válidas e nega contas fora
   let nonce = ''
   let email = 'teste@moments.example'
   let challenge = ''
+  let refuseExchange = false
 
   context.mock.method(globalThis, 'fetch', async (resource: string | URL | Request, options?: RequestInit) => {
     const url = typeof resource === 'object' && 'url' in resource ? resource.url : String(resource)
@@ -60,6 +61,7 @@ test('callback aceita assinatura e identidade Google válidas e nega contas fora
     const verifier = options.body.get('code_verifier')!
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
     assert.equal(base64url.encode(new Uint8Array(digest)), challenge)
+    if (refuseExchange) return Response.json({ error: 'invalid_grant' }, { status: 400 })
 
     const idToken = await new SignJWT({ email, email_verified: true, hd: 'moments.example', nonce })
       .setProtectedHeader({ alg: 'RS256', kid: 'simulacao-1' }).setIssuer('https://accounts.google.com')
@@ -68,13 +70,13 @@ test('callback aceita assinatura e identidade Google válidas e nega contas fora
     return Response.json({ id_token: idToken })
   })
 
-  async function completeLogin() {
+  async function completeLogin(result = 'code=ficticio') {
     const start = await request('/api/auth/google')
     const authorize = new URL(start.headers.get('Location')!)
     const state = authorize.searchParams.get('state')!
     nonce = authorize.searchParams.get('nonce')!
     challenge = authorize.searchParams.get('code_challenge')!
-    return request('/api/auth/google/callback?code=ficticio&state=' + state, {
+    return request('/api/auth/google/callback?' + result + '&state=' + state, {
       headers: { Cookie: start.headers.getSetCookie()[0].split(';')[0] },
     })
   }
@@ -98,8 +100,15 @@ test('callback aceita assinatura e identidade Google válidas e nega contas fora
 
   email = 'nao-autorizado@moments.example'
   const denied = await completeLogin()
-  assert.equal(denied.headers.get('Location'), '/?login=erro')
+  assert.equal(denied.headers.get('Location'), '/?login=erro&motivo=conta')
   assert.equal(denied.headers.getSetCookie().length, 1)
+
+  const cancelled = await completeLogin('error=access_denied')
+  assert.equal(cancelled.headers.get('Location'), '/?login=erro&motivo=google')
+  refuseExchange = true
+  const failed = await completeLogin()
+  assert.equal(failed.headers.get('Location'), '/?login=erro&motivo=troca')
+  assert.equal(failed.headers.getSetCookie().length, 1)
 })
 
 test('logout só aceita POST da própria origem e apaga os cookies', async () => {
