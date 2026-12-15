@@ -7,6 +7,7 @@ export default defineConfig(({ mode }) => {
       name,
       entrypoint: './worker/index.ts',
       compatibilityDate: '2026-12-14',
+      compatibilityFlags: ['fetch_redirect_error'],
       env: {
         DB: bindings.d1({ name }),
         ENVIRONMENT: bindings.text(mode === 'prod' ? 'prod' : 'teste'),
