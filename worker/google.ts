@@ -4,6 +4,7 @@ export type GoogleEnvironment = {
   GOOGLE_CLIENT_ID?: string
   GOOGLE_CLIENT_SECRET?: string
   GOOGLE_SYNC_REFRESH_TOKEN?: string
+  GOOGLE_DRIVE_REFRESH_TOKEN?: string
   GOOGLE_DRIVE_ROOT_ID?: string
   GOOGLE_DRIVE_PROPOSALS_ID?: string
   GOOGLE_CALENDAR_EVENTS_ID?: string
@@ -33,8 +34,13 @@ const calendar = 'https://www.googleapis.com/calendar/v3/calendars'
 const gmail = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send'
 
 export class GoogleError extends Error {
-  constructor(readonly service: string, readonly status: number) {
+  readonly service: string
+  readonly status: number
+
+  constructor(service: string, status: number) {
     super(status > 0 ? `${service} retornou HTTP ${status}.` : `${service} não respondeu.`)
+    this.service = service
+    this.status = status
   }
 }
 
@@ -49,6 +55,7 @@ export function googleConfiguration(env: GoogleEnvironment) {
 
   return {
     clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET, refreshToken: env.GOOGLE_SYNC_REFRESH_TOKEN,
+    driveRefreshToken: env.GOOGLE_DRIVE_REFRESH_TOKEN,
     root: env.GOOGLE_DRIVE_ROOT_ID, proposals: env.GOOGLE_DRIVE_PROPOSALS_ID, sender, recipients,
     calendars: { event: env.GOOGLE_CALENDAR_EVENTS_ID, finance: env.GOOGLE_CALENDAR_FINANCE_ID,
       design: env.GOOGLE_CALENDAR_DESIGN_ID, delivery: env.GOOGLE_CALENDAR_DELIVERY_ID },
@@ -65,12 +72,20 @@ async function call(service: string, url: string, options: RequestInit) {
   return response
 }
 
-export async function accessGoogle(config: GoogleConfiguration) {
-  const response = await call('Autorização Google', 'https://oauth2.googleapis.com/token', { method: 'POST',
-    body: new URLSearchParams({ client_id: config.clientId, client_secret: config.clientSecret, refresh_token: config.refreshToken, grant_type: 'refresh_token' }) })
+async function refreshAccessToken(config: GoogleConfiguration, refreshToken: string, service: string) {
+  const response = await call(service, 'https://oauth2.googleapis.com/token', { method: 'POST',
+    body: new URLSearchParams({ client_id: config.clientId, client_secret: config.clientSecret, refresh_token: refreshToken, grant_type: 'refresh_token' }) })
   const token = (await response.json() as { access_token?: string }).access_token
-  if (!token) throw new GoogleError('Autorização Google', 401)
-  return new GoogleClient(token)
+  if (!token) throw new GoogleError(service, 401)
+  return token
+}
+
+export async function accessGoogle(config: GoogleConfiguration) {
+  const token = await refreshAccessToken(config, config.refreshToken, 'Autorização Google')
+  const { driveRefreshToken } = config
+  const authorizeDrive = driveRefreshToken && driveRefreshToken !== config.refreshToken
+    ? () => refreshAccessToken(config, driveRefreshToken, 'Autorização do Drive') : undefined
+  return new GoogleClient(token, authorizeDrive)
 }
 
 const driveQuery = (text: string) => text.replaceAll('\\', '\\\\').replaceAll("'", "\\'")
@@ -78,10 +93,23 @@ const eventUrl = (calendarId: string) => `${calendar}/${encodeURIComponent(calen
 const absent = (error: unknown) => error instanceof GoogleError && (error.status === 404 || error.status === 410)
 
 export class GoogleClient {
-  constructor(private token: string) {}
+  private readonly token: string
+  private readonly authorizeDrive?: () => Promise<string>
+  private driveAccess?: Promise<string>
 
-  private request(service: string, url: string, method: string, body?: unknown) {
-    return call(service, url, { method, headers: { Authorization: `Bearer ${this.token}`,
+  constructor(token: string, authorizeDrive?: () => Promise<string>) {
+    this.token = token
+    this.authorizeDrive = authorizeDrive
+  }
+
+  private driveToken() {
+    if (!this.authorizeDrive) return this.token
+    return this.driveAccess ??= this.authorizeDrive()
+  }
+
+  private async request(service: string, url: string, method: string, body?: unknown) {
+    const token = service === 'Drive' ? await this.driveToken() : this.token
+    return call(service, url, { method, headers: { Authorization: `Bearer ${token}`,
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body) })
   }
 
@@ -120,8 +148,9 @@ export class GoogleClient {
     const metadata = JSON.stringify({ name, parents: [parent], mimeType: 'application/pdf', appProperties: { momentsResource: key } })
     const body = new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n`,
       `--${boundary}\r\nContent-Type: application/pdf\r\n\r\n`, pdf, `\r\n--${boundary}--\r\n`])
+    const token = await this.driveToken()
     const response = await call('Drive', 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink&supportsAllDrives=true', {
-      method: 'POST', headers: { Authorization: `Bearer ${this.token}`, 'Content-Type': `multipart/related; boundary=${boundary}` }, body,
+      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': `multipart/related; boundary=${boundary}` }, body,
     })
     return response.json() as Promise<DriveFile>
   }
