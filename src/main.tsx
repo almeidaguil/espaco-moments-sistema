@@ -50,6 +50,10 @@ function App() {
           {sessionFailed && <p className="notice" role="alert">Não foi possível verificar o acesso. Atualize a página para tentar novamente.</p>}
           {!session && !sessionFailed && <p role="status">Verificando acesso…</p>}
           {session && !session.enabled && <p role="status">O login está indisponível neste ambiente.</p>}
+          <nav className="login-links" aria-label="Informações sobre o sistema">
+            <a href="/sobre/">Sobre o sistema</a>
+            <a href="/privacidade/">Política de privacidade</a>
+          </nav>
         </section>
       </div>
     </main>

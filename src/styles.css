@@ -93,6 +93,7 @@ input[readonly] { background: var(--canvas); }
 
 .login-content > p:not(.notice, .environment) { color: var(--muted); }
 .login-content > .button { min-height: 3rem; margin-top: 0.25rem; padding-inline: 1.125rem; }
+.login-links { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin-top: 0.25rem; font-size: 0.875rem; }
 
 .workspace {
   display: grid;
@@ -179,6 +180,7 @@ button.nav-link[aria-current='page']::before {
 
 .account { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 0.75rem; max-width: 100%; }
 .account span { color: var(--muted); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.account a { font-size: 0.8125rem; }
 .account button { min-height: 2rem; padding: 0.3rem 0.6rem; }
 
 .workspace-content {

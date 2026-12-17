@@ -86,6 +86,7 @@ export function Workspace({ email, environment }: { email: string; environment: 
       <header className="workspace-header">
         <span className="environment">{environment === 'teste' ? 'Ambiente de teste' : 'Produção'}</span>
         <form method="post" action="/api/auth/logout" className="account">
+          <a href="/privacidade/">Privacidade</a>
           <span>{email}</span><button type="submit">Sair</button>
         </form>
       </header>
