@@ -76,6 +76,8 @@ export async function createProposalPdf(number: string, { draft, proposal }: Quo
   y -= 24
   write('A SUA EXPERIÊNCIA', left, y, 10, bold, ink)
   rule(y - 7)
+
+  y -= 6
   for (const item of proposal.lines) {
     y -= 15
     write(item.label, left, y, 10)
@@ -84,7 +86,7 @@ export async function createProposalPdf(number: string, { draft, proposal }: Quo
   y -= 16
   write('Acessórios fotográficos inclusos  •  Galeria digital incluída', left, y, 9, regular, muted)
 
-  y -= 48
+  y -= 42
   page.drawRectangle({ x: left, y: y - 5, width: available, height: 39, color: ink })
   write('INVESTIMENTO TOTAL', left + 13, y + 10, 9, bold, cream)
   alignRight(brl(proposal.totalCents), y + 7, 23, heading, cream, right - 13)
